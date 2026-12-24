@@ -45,5 +45,19 @@ Regression models are used for predicting continuous values:
 - **Random Forest Regressor**
 - **Linear Regressor**
 
-Training and testing datasets are split into X and Y, where Y represents the SalePrice column, and the remaining columns are X. 
+Training and testing datasets are split into X and Y, where Y represents the SalePrice column, and the remaining columns are X.
 
+## 📊 Results
+
+Mean absolute percentage error (MAPE, lower is better) on a held-out 20% of the houses with a known sale price:
+
+| Model | MAPE |
+|---|---|
+| Baseline (median price) | 30.1% |
+| Linear Regression | 20.6% |
+| SVM (SVR, scaled) | 14.8% |
+| Random Forest | 14.2% |
+
+About half the rows in the dataset have no sale price. They are dropped, not filled in, so the models are trained and scored only on real prices.
+
+Requires scikit-learn 1.2 or newer.

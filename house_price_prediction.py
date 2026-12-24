@@ -40,6 +40,9 @@ fl = (dataset.dtypes == 'float')  # Creating a boolean series to check if the da
 fl_cols = list(fl[fl].index)  # Extracting column names where the datatype is 'float'
 print("Float variables:", len(fl_cols))  # Printing the count of float variables
 
+# Counting the unique values in each categorical feature
+unique_values = [dataset[col].nunique() for col in object_cols]
+
 # Generating unique colors for each bar
 colors = sns.color_palette('husl', len(object_cols))
 
@@ -100,8 +103,9 @@ dataset.drop(['Id'],  # Specify the column to drop
             axis=1,  # Specify to drop along columns (axis=1)
             inplace=True)  # Modifying the dataset in place
 
-# Filling missing values in the 'SalePrice' column with the mean of the column
-dataset['SalePrice'] = dataset['SalePrice'].fillna(dataset['SalePrice'].mean())
+# Dropping rows with no 'SalePrice'. Half of this file has no recorded price, and
+# filling the target with the mean would train and score the models on made-up prices.
+dataset = dataset.dropna(subset=['SalePrice'])
 
 # Creating a new dataset by removing rows with any missing values
 new_dataset = dataset.dropna()
@@ -120,8 +124,8 @@ print("Categorical variables:")  # Printing a label for categorical variables
 print(object_cols)  # Printing the names of categorical variables
 print('No. of categorical features: ', len(object_cols))  # Printing the count of categorical features
 
-# Initializing OneHotEncoder with sparse=False
-OH_encoder = OneHotEncoder(sparse=False)
+# Initializing OneHotEncoder with dense output (scikit-learn 1.2 or newer)
+OH_encoder = OneHotEncoder(sparse_output=False)
 
 # Encoding categorical variables and creating a DataFrame
 OH_cols = pd.DataFrame(OH_encoder.fit_transform(new_dataset[object_cols]))
@@ -152,13 +156,23 @@ X_train, X_valid, Y_train, Y_valid = train_test_split(
 
 # Importing Support Vector Machine (SVM) related libraries
 from sklearn import svm
-from sklearn.svm import SVC
+from sklearn.compose import TransformedTargetRegressor
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 # Importing mean absolute percentage error metric
 from sklearn.metrics import mean_absolute_percentage_error
 
-# Initializing Support Vector Regression (SVR) model
-model_SVR = svm.SVR()
+# Baseline: predict the median training price for every house
+baseline = [Y_train.median()] * len(Y_valid)
+print('Baseline (median price) MAPE:', mean_absolute_percentage_error(Y_valid, baseline))
+
+# Initializing Support Vector Regression (SVR) model.
+# SVR needs scaled features and a scaled target; without them it predicts
+# almost the same price for every house.
+model_SVR = TransformedTargetRegressor(
+    regressor=make_pipeline(StandardScaler(), svm.SVR()),
+    transformer=StandardScaler())
 
 # Fitting SVR model on the training data
 model_SVR.fit(X_train, Y_train)
@@ -167,13 +181,13 @@ model_SVR.fit(X_train, Y_train)
 Y_pred = model_SVR.predict(X_valid)
 
 # Calculating and printing mean absolute percentage error
-print(mean_absolute_percentage_error(Y_valid, Y_pred))
+print('SVR MAPE:', mean_absolute_percentage_error(Y_valid, Y_pred))
 
 # Importing Random Forest Regressor
 from sklearn.ensemble import RandomForestRegressor
 
-# Initializing Random Forest Regressor model with 10 estimators
-model_RFR = RandomForestRegressor(n_estimators=10)
+# Initializing Random Forest Regressor model with 10 estimators (fixed seed for repeatable results)
+model_RFR = RandomForestRegressor(n_estimators=10, random_state=0)
 
 # Fitting Random Forest Regressor model on the training data
 model_RFR.fit(X_train, Y_train)
@@ -181,8 +195,8 @@ model_RFR.fit(X_train, Y_train)
 # Making predictions on the validation set
 Y_pred = model_RFR.predict(X_valid)
 
-# Calculating mean absolute percentage error
-mean_absolute_percentage_error(Y_valid, Y_pred)
+# Calculating and printing mean absolute percentage error
+print('Random Forest MAPE:', mean_absolute_percentage_error(Y_valid, Y_pred))
 
 # Importing Linear Regression model
 from sklearn.linear_model import LinearRegression
@@ -197,4 +211,4 @@ model_LR.fit(X_train, Y_train)
 Y_pred = model_LR.predict(X_valid)
 
 # Printing mean absolute percentage error
-print(mean_absolute_percentage_error(Y_valid, Y_pred))
+print('Linear Regression MAPE:', mean_absolute_percentage_error(Y_valid, Y_pred))
